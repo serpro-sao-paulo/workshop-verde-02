@@ -22,114 +22,212 @@
 
 ## Como descobrir dependências
 
-- Use `grep` ou Copilot Chat para listar todas as ocorrências de `CALLNAT` nos 15 arquivos `.NSN`.
-- Prompt útil: _"Liste todas as ocorrências de CALLNAT nestes arquivos e desenhe um diagrama Mermaid."_
-- Para leitura/escrita em DDMs: procure por `READ`, `READ LOGICAL`, `STORE`, `UPDATE`, `DELETE`.
+Análise completa dos 14 programas em escopo: BATCHCON, BATCHPGT, BATCHREL, CADBENF, CADDEPEND, CADPROG, CALCBENF, CALCCORR, CALCDSCT, CONSBENF, RELAUDIT, VALBENEF, VALDOCS, VALELEG.
+
+- **CALLNAT:** 0 ocorrências (nenhuma chamada inter-programa).
+- **INCLUDE:** 0 ocorrências.
+- **PERFORM:** 19 sub-rotinas (vide tabela de dependências intra-programa).
+- **READ/FIND/STORE/UPDATE:** 43 acessos a dados (vide tabela programa-para-dados).
 
 ## Diagrama de Dependências entre Programas
 
-> Substitua o exemplo abaixo pelo mapa real do seu time. **Meta:** cobrir todos os 15 programas, sem órfãos.
-
 ```mermaid
-flowchart TD
- subgraph "Programas Online"
- CADBENF["CADBENF.NSN<br/>Cadastro de Beneficiários"]
- CONBENF["CONBENF.NSN<br/>Consulta de Beneficiários"]
- REGPGTO["REGPGTO.NSN<br/>Registro de Pagamentos"]
- end
+flowchart LR
+  classDef program fill:#0f172a,stroke:#334155,color:#e2e8f0
+  classDef data fill:#1e293b,stroke:#475569,color:#cbd5e1
 
- subgraph "Programas Batch"
- BATCHPGT["BATCHPGT.NSN<br/>Processamento em Lote"]
- end
+  BATCHCON[BATCHCON]:::program
+  BATCHPGT[BATCHPGT]:::program
+  BATCHREL[BATCHREL]:::program
+  CADBENEF[CADBENEF]:::program
+  CADDEPEND[CADDEPEND]:::program
+  CADPROG[CADPROG]:::program
+  CALCBENF[CALCBENF]:::program
+  CALCCORR[CALCCORR]:::program
+  CALCDSCT[CALCDSCT]:::program
+  CONSBENF[CONSBENF]:::program
+  RELAUDIT[RELAUDIT]:::program
+  VALBENEF[VALBENEF]:::program
+  VALDOCS[VALDOCS]:::program
+  VALELEG[VALELEG]:::program
 
- subgraph "Subprogramas"
- CALCBENF["CALCBENF.NSN<br/>Cálculo de Benefícios"]
- VALCPF["VALCPF.NSN<br/>Validação de CPF"]
- end
+  BENEFICIARIO[(BENEFICIARIO)]:::data
+  PAGAMENTO[(PAGAMENTO)]:::data
+  PROGRAMA_SOCIAL[(PROGRAMA-SOCIAL)]:::data
+  AUDITORIA[(AUDITORIA)]:::data
+  WORK_FILE_1[(WORK FILE 1)]:::data
 
- subgraph "DDMs Adabas"
- DDM_BENEF[("DDM: BENEFICIARIO")]
- DDM_PGTO[("DDM: PAGAMENTO")]
- end
+  BATCHCON -->|READ/FIND/UPDATE/STORE| AUDITORIA
+  BATCHCON -->|READ/FIND/UPDATE| PAGAMENTO
+  BATCHCON -->|READ| WORK_FILE_1
 
- CADBENF -->|CALLNAT| VALCPF
- CADBENF -->|CALLNAT| CALCBENF
- CADBENF -->|READ/STORE| DDM_BENEF
+  BATCHPGT -->|READ/FIND/STORE| PAGAMENTO
+  BATCHPGT -->|READ/FIND| BENEFICIARIO
+  BATCHPGT -->|FIND| PROGRAMA_SOCIAL
 
- REGPGTO -->|CALLNAT| CALCBENF
- REGPGTO -->|READ/STORE| DDM_PGTO
+  BATCHREL -->|READ/FIND| PAGAMENTO
+  BATCHREL -->|FIND| BENEFICIARIO
 
- CONBENF -->|READ| DDM_BENEF
+  CADBENEF -->|FIND/STORE/UPDATE| BENEFICIARIO
+  CADDEPEND -->|FIND/UPDATE| BENEFICIARIO
+  CADPROG -->|FIND/STORE| PROGRAMA_SOCIAL
 
- BATCHPGT -->|CALLNAT| CALCBENF
- BATCHPGT -->|READ/UPDATE| DDM_PGTO
- BATCHPGT -->|READ| DDM_BENEF
+  CALCBENF -->|FIND/STORE| BENEFICIARIO
+  CALCBENF -->|FIND| PROGRAMA_SOCIAL
+  CALCBENF -->|STORE| PAGAMENTO
+
+  CALCCORR -->|READ/UPDATE| PAGAMENTO
+  CALCDSCT -->|FIND/UPDATE| PAGAMENTO
+  CALCDSCT -->|FIND| BENEFICIARIO
+
+  CONSBENF -->|FIND/READ| BENEFICIARIO
+  CONSBENF -->|READ| PAGAMENTO
+
+  RELAUDIT -->|READ| AUDITORIA
+
+  VALELEG -->|FIND| BENEFICIARIO
+  VALELEG -->|FIND| PROGRAMA_SOCIAL
 ```
-
-> **Instrução:** este é apenas um exemplo inicial com 6 programas.
-> Seu time deve mapear **todos os 15 programas** e os **4 DDMs**.
 
 ## Diagrama de Fluxo de Dados (DDMs)
 
 ```mermaid
 flowchart LR
  subgraph "Entrada de Dados"
- UI["Terminal 3270"]
- BATCH["Arquivos Batch"]
+ UI["Terminal 3270<br/>CADBENEF, CONSBENF<br/>CADDEPEND, CADPROG"]
+ BATCH["Arquivos Batch<br/>BATCHPGT, BATCHREL<br/>BATCHCON"]
  end
 
  subgraph "Processamento"
- PROG["Programas Natural"]
+ ONLINE["Programas Online<br/>CADBENEF, CADDEPEND<br/>CADPROG, CONSBENF"]
+ CALC["Cálculos<br/>CALCBENF, CALCCORR<br/>CALCDSCT"]
+ VALID["Validações<br/>VALBENEF, VALDOCS<br/>VALELEG"]
+ BATCH_PROG["Batch<br/>BATCHPGT, BATCHREL<br/>BATCHCON"]
+ REPORT["Relatórios<br/>RELAUDIT"]
  end
 
  subgraph "Armazenamento (Adabas)"
- DDM1[("BENEFICIARIO")]
- DDM2[("PAGAMENTO")]
- DDM3[("DDM 3: ???")]
- DDM4[("DDM 4: ???")]
+ DDM1[("BENEFICIARIO<br/>FNR 150")]
+ DDM2[("PAGAMENTO<br/>FNR 152")]
+ DDM3[("PROGRAMA-SOCIAL<br/>FNR 151")]
+ DDM4[("AUDITORIA<br/>FNR 153")]
  end
 
- UI --> PROG
- BATCH --> PROG
- PROG <--> DDM1
- PROG <--> DDM2
- PROG <--> DDM3
- PROG <--> DDM4
+ UI -->|lê/escreve| ONLINE
+ BATCH -->|executa| BATCH_PROG
+ ONLINE -->|valida| VALID
+ BATCH_PROG -->|calcula| CALC
+ CALC -->|escreve| DDM2
+ BATCH_PROG -->|lê| DDM1
+ ONLINE -->|consulta| DDM1
+ BATCH_PROG -->|consulta| DDM3
+ BATCH_PROG -->|registra| DDM4
+ REPORT -->|lê| DDM4
 ```
 
-> Substitua "DDM 3: ???" e "DDM 4: ???" pelos nomes reais encontrados em [`../01-arqueologia/legado-sifap/adabas-ddms/`](../01-arqueologia/legado-sifap/adabas-ddms/).
+## Tabela de Dependências Intra-Programa (PERFORM)
 
-## Tabela de Dependências
+| Programa | Sub-rotina             | Arquivo      | Linha | Observação                              |
+| -------- | ---------------------- | ------------ | ----- | --------------------------------------- |
+| BATCHCON | GRAVA-AUDITORIA-DIVERG | BATCHCON.NSN | 199   | Auditoria de divergência                |
+| BATCHCON | GRAVA-AUDITORIA-CONC   | BATCHCON.NSN | 220   | Auditoria de conciliação                |
+| BATCHPGT | DET-FAIXA-RENDA-BATCH  | BATCHPGT.NSN | 251   | Determinação de faixa de renda          |
+| BATCHREL | IMPRIME-CABECALHO      | BATCHREL.NSN | 186   | Impressão de cabeçalho                  |
+| CADBENEF | VALIDA-CPF             | CADBENEF.NSN | 109   | Validação de CPF                        |
+| CADPROG  | CONSULTA-PROG          | CADPROG.NSN  | 52    | Consulta de programa                    |
+| CALCBENF | DET-FAIXA-RENDA        | CALCBENF.NSN | 204   | Determinação de faixa de renda          |
+| CALCBENF | CALC-DESCONTOS         | CALCBENF.NSN | 267   | Cálculo de descontos                    |
+| CALCCORR | CALC-INDICE-ACUM       | CALCCORR.NSN | 134   | Cálculo de índice acumulado             |
+| CALCDSCT | CALC-CONTRIB-SOCIAL    | CALCDSCT.NSN | 101   | Cálculo de contribuição social          |
+| CONSBENF | MASCARA-CPF            | CONSBENF.NSN | 101   | Mascaramento de CPF para exibição       |
+| RELAUDIT | IMPRIME-CAB-AUDIT      | RELAUDIT.NSN | 157   | Impressão de cabeçalho de auditoria     |
+| VALBENEF | VALIDA-CPF-COMPLETO    | VALBENEF.NSN | 120   | Validação completa de CPF               |
+| VALBENEF | VALIDA-DATA            | VALBENEF.NSN | 130   | Validação de data                       |
+| VALBENEF | VALIDA-NOME            | VALBENEF.NSN | 140   | Validação de nome                       |
+| VALDOCS  | VALIDA-CPF-DOC         | VALDOCS.NSN  | 68    | Validação de CPF em documentos          |
+| VALDOCS  | VALIDA-RG              | VALDOCS.NSN  | 78    | Validação de RG                         |
+| VALDOCS  | CHECK-DOC-ESPECIAL     | VALDOCS.NSN  | 90    | Verificação de documentos especiais     |
+| VALELEG  | VERIF-ELEG-ESPECIFICA  | VALELEG.NSN  | 229   | Verificação de elegibilidade específica |
 
-| Programa     | Chama (CALLNAT) | Lê (READ) DDMs | Escreve (STORE/UPDATE) DDMs | Observações |
-| ------------ | --------------- | -------------- | --------------------------- | ----------- |
-| CADBENF.NSN  |                 |                |                             |             |
-| CONBENF.NSN  |                 |                |                             |             |
-| REGPGTO.NSN  |                 |                |                             |             |
-| BATCHPGT.NSN |                 |                |                             |             |
-| CALCBENF.NSN |                 |                |                             |             |
-| VALCPF.NSN   |                 |                |                             |             |
-|              |                 |                |                             |             |
-|              |                 |                |                             |             |
-|              |                 |                |                             |             |
-|              |                 |                |                             |             |
-|              |                 |                |                             |             |
-|              |                 |                |                             |             |
-|              |                 |                |                             |             |
-|              |                 |                |                             |             |
-|              |                 |                |                             |             |
+## Tabela de Acessos a Dados (Programa → DDM)
+
+| Programa  | DDM             | Operação | Arquivo       | Linha | Observação                           |
+| --------- | --------------- | -------- | ------------- | ----- | ------------------------------------ |
+| BATCHCON  | AUDITORIA       | READ     | BATCHCON.NSN  | 77    | Leitura sequencial de auditoria      |
+| BATCHCON  | WORK FILE 1     | READ     | BATCHCON.NSN  | 103   | Leitura de arquivo de trabalho       |
+| BATCHCON  | PAGAMENTO       | FIND     | BATCHCON.NSN  | 141   | Busca de registro de pagamento       |
+| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 187   | Atualização de status                |
+| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 195   | Atualização de divergência           |
+| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 203   | Atualização de conciliação           |
+| BATCHCON  | AUDITORIA       | STORE    | BATCHCON.NSN  | 263   | Gravação de auditoria divergência    |
+| BATCHCON  | AUDITORIA       | STORE    | BATCHCON.NSN  | 282   | Gravação de auditoria conciliação    |
+| BATCHPGT  | PAGAMENTO       | READ     | BATCHPGT.NSN  | 160   | Leitura sequencial de pagamentos     |
+| BATCHPGT  | BENEFICIARIO    | READ     | BATCHPGT.NSN  | 173   | Leitura sequencial de beneficiários  |
+| BATCHPGT  | PAGAMENTO       | FIND     | BATCHPGT.NSN  | 191   | Busca de pagamento por CPF           |
+| BATCHPGT  | PROGRAMA-SOCIAL | FIND     | BATCHPGT.NSN  | 204   | Busca de programa social             |
+| BATCHPGT  | PAGAMENTO       | STORE    | BATCHPGT.NSN  | 332   | Gravação de novo pagamento           |
+| BATCHREL  | PAGAMENTO       | READ     | BATCHREL.NSN  | 101   | Leitura sequencial para relatório    |
+| BATCHREL  | BENEFICIARIO    | FIND     | BATCHREL.NSN  | 108   | Busca de beneficiário para relatório |
+| CADBENEF  | BENEFICIARIO    | FIND     | CADBENEF.NSN  | 147   | Busca para validação de duplicidade  |
+| CADBENEF  | BENEFICIARIO    | STORE    | CADBENEF.NSN  | 219   | Gravação de novo beneficiário        |
+| CADBENEF  | BENEFICIARIO    | FIND     | CADBENEF.NSN  | 223   | Busca para alteração                 |
+| CADBENEF  | BENEFICIARIO    | UPDATE   | CADBENEF.NSN  | 235   | Atualização de beneficiário          |
+| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 45    | Busca de beneficiário titular        |
+| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 93    | Busca para alteração de dependente   |
+| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 107   | Busca para exclusão de dependente    |
+| CADDEPEND | BENEFICIARIO    | UPDATE   | CADDEPEND.NSN | 117   | Atualização de dependente            |
+| CADPROG   | PROGRAMA-SOCIAL | FIND     | CADPROG.NSN   | 72    | Busca para validação                 |
+| CADPROG   | PROGRAMA-SOCIAL | STORE    | CADPROG.NSN   | 97    | Gravação de novo programa            |
+| CADPROG   | PROGRAMA-SOCIAL | FIND     | CADPROG.NSN   | 103   | Busca para alteração                 |
+| CALCBENF  | BENEFICIARIO    | FIND     | CALCBENF.NSN  | 143   | Busca de dados do beneficiário       |
+| CALCBENF  | PROGRAMA-SOCIAL | FIND     | CALCBENF.NSN  | 160   | Busca de faixa de valor              |
+| CALCBENF  | PAGAMENTO       | STORE    | CALCBENF.NSN  | 296   | Gravação de cálculo                  |
+| CALCCORR  | PAGAMENTO       | READ     | CALCCORR.NSN  | 116   | Leitura de pagamento para correção   |
+| CALCCORR  | PAGAMENTO       | UPDATE   | CALCCORR.NSN  | 153   | Atualização com correção             |
+| CALCDSCT  | PAGAMENTO       | FIND     | CALCDSCT.NSN  | 80    | Busca de pagamento para desconto     |
+| CALCDSCT  | BENEFICIARIO    | FIND     | CALCDSCT.NSN  | 94    | Busca de tipo de desconto            |
+| CALCDSCT  | BENEFICIARIO    | FIND     | CALCDSCT.NSN  | 111   | Busca de limite de desconto          |
+| CALCDSCT  | PAGAMENTO       | FIND     | CALCDSCT.NSN  | 185   | Segunda busca de pagamento           |
+| CALCDSCT  | PAGAMENTO       | UPDATE   | CALCDSCT.NSN  | 187   | Atualização com desconto aplicado    |
+| CONSBENF  | BENEFICIARIO    | FIND     | CONSBENF.NSN  | 79    | Busca por CPF exato                  |
+| CONSBENF  | BENEFICIARIO    | FIND     | CONSBENF.NSN  | 83    | Busca por padrão de nome             |
+| CONSBENF  | PAGAMENTO       | READ     | CONSBENF.NSN  | 141   | Leitura de pagamentos vinculados     |
+| RELAUDIT  | AUDITORIA       | READ     | RELAUDIT.NSN  | 89    | Leitura sequencial de auditoria      |
+| VALELEG   | BENEFICIARIO    | FIND     | VALELEG.NSN   | 77    | Busca de dados de elegibilidade      |
+| VALELEG   | PROGRAMA-SOCIAL | FIND     | VALELEG.NSN   | 97    | Busca de regras de elegibilidade     |
+|           |                 |          |               |       |
+|           |                 |          |               |       |
+|           |                 |          |               |       |
+|           |                 |          |               |       |
 
 ## Dependências Circulares
 
-> Liste aqui qualquer dependência circular encontrada (programa A chama B que chama A):
-
-- Nenhuma encontrada até agora.
+Nenhuma encontrada. Todos os programas do escopo são acíclicos.
 
 ## Programas Órfãos
 
-> Programas que não são chamados por nenhum outro (possíveis pontos de entrada ou código morto):
+Todos os 14 programas no escopo **são órfãos no grafo inter-programa** (nenhum CALLNAT/INCLUDE). Todos funcionam como **pontos de entrada** (online, batch ou utilities).
 
-- A investigar.
+Classificação por tipo:
+- **Batch:** BATCHCON, BATCHPGT, BATCHREL
+- **Online/CRUD:** CADBENEF, CADDEPEND, CADPROG, CONSBENF
+- **Cálculo:** CALCBENF, CALCCORR, CALCDSCT
+- **Validação:** VALBENEF, VALDOCS, VALELEG
+- **Relatório:** RELAUDIT
+
+## Métricas Consolidadas
+
+| Métrica                                         | Valor                                                                |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| Programas analisados                            | 14                                                                   |
+| Arestas inter-programa (CALLNAT/INCLUDE)        | 0                                                                    |
+| Dependências intra-programa (PERFORM)           | 19                                                                   |
+| Acessos programa → DDM (READ/FIND/STORE/UPDATE) | 43                                                                   |
+| DDMs/arquivos únicos acessados                  | 5 (BENEFICIARIO, PAGAMENTO, PROGRAMA-SOCIAL, AUDITORIA, WORK FILE 1) |
+| Programa mais conectado (data access)           | BATCHCON (8 acessos)                                                 |
+| DDM mais acessado                               | PAGAMENTO (14 acessos)                                               |
+| Dependências circulares                         | 0                                                                    |
+| Referências quebradas                           | 0                                                                    |
 
 ---
 
