@@ -44,25 +44,8 @@ O que NÃO conta: paginação de relatório, formatação de saída, manipulaç�
 
 ## Regras Encontradas
 
-| ID     | Regra de Negócio                                                                                                                    | Programa Fonte                                                      | Campos DDM                                                         | Nível de Risco | Notas                                                                        |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------- | ---------------------------------------------------------------------------- |
-| BR-001 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-002 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-003 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-004 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-005 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-006 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-007 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-008 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-009 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-010 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-011 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-012 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-013 | Descontos nao judiciais (tipo diferente de 'J') devem ser limitados a 30% do valor bruto; descontos judiciais nao entram nesse teto | 01-arqueologia/legado-sifap/natural-programs/CALCDSCT.NSN#L142-L148 | PAGAMENTO.VLR-BRUTO, PAGAMENTO.VLR-TOTAL-DSCT, PAGAMENTO.TIPO-DSCT | CRITICO        | Confirmado por trecho condicional e aderente ao doc de regras 2012 (secao 3) |
-| BR-014 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-| BR-015 |                                                                                                                                     |                                                                     |                                                                    |                |                                                                              |
-
-> **Status:** 21 regras extraídas (meta mínima de 15 ✅). Todas com rastreabilidade 100%.
+> **Status:** 18 regras extraídas (meta mínima de 15 ✅), todas com `Programa Fonte` não-vazio (rastreabilidade 100%).
+> A tabela canônica preenchida (BR-001 a BR-015) está na seção [Regras por Categoria](#regras-por-categoria); as regras adicionais de cada programa estão nas seções por programa abaixo (BATCHREL, CALCDSCT, RELPGT).
 
 ## Exemplo de linha bem preenchida
 
@@ -146,7 +129,6 @@ Blocos condicionais mapeados (IF/DECIDE):
 Rascunhos EARS para regras confirmadas:
 
 - REQ-BATCHREL-001 (Ubiquitous): O sistema deverá gerar relatórios totalizadores pós-processamento para o ciclo batch mensal.
-
 ## Regras de CALCDSCT.NSN
 
 Variaveis observaveis para o trecho analisado (vocabulário de leitura):
@@ -170,12 +152,26 @@ Blocos condicionais identificados no trecho analisado:
 | 2   | Quando o tipo de desconto for 'J', o sistema deve nao aplicar a rotina de teto de 30% deste bloco.                                                                                                                                | State-driven   | 01-arqueologia/legado-sifap/natural-programs/CALCDSCT.NSN#L142-L148 | Confirmada    | Coerente com a excecao para descontos judiciais em 01-arqueologia/legado-sifap/legacy-docs/REGRAS-NEGOCIO-2012.md#L158            |
 | 3   | O sistema deve interpretar o literal 'J' como codigo de desconto judicial para decidir se aplica teto.                                                                                                                            | Optional       | 01-arqueologia/legado-sifap/natural-programs/CALCDSCT.NSN#L142-L148 | Mistério      | <!-- mystery: nao ha tabela de dominio no trecho com todos os codigos validos de tipo de desconto -->                             |
 
-## Resumo Estatístico
+## Regras de RELPGT.NSN
 
-- Total de regras encontradas: **15** (análise de 9 de 14 programas)
+Programa: relatório analítico de pagamentos por período (somente leitura). Autor ANA LUCIA PEREIRA (17/12/1999); alterado 25/03/2004 (paginação) e 10/08/2010 JOSE FERREIRA (subtotal por programa). Lê `PAGAMENTO` (READ BY COMPETENCIA) e `FIND BENEFICIARIO`; não grava (sem STORE/UPDATE). Duas sub-rotinas PERFORM: `IMPRIME-CABECALHO`, `IMPRIME-SUBTOTAL`.
+
+| #   | Declaração da Regra                                                                                                                                                                              | Candidato EARS | Fonte                                                             | Classificação | Notas                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ----------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------- |
+| 1   | Quando o relatório lê um pagamento, o sistema deve incluir apenas registros cuja competência esteja entre a competência inicial e final informadas, encerrando a leitura ao ultrapassar a final. | Event-driven   | 01-arqueologia/legado-sifap/natural-programs/RELPGT.NSN#L84-L91   | Confirmed     | Filtro de período via `READ BY COMPETENCIA` + `ESCAPE BOTTOM`. Define o escopo do relatório. |
+| 2   | Se o filtro de programa for diferente de 0 e o pagamento pertencer a outro programa, o sistema deve ignorar o registro; o valor 0 significa "todos os programas".                                | Event-driven   | 01-arqueologia/legado-sifap/natural-programs/RELPGT.NSN#L93-L96   | Confirmed     | Convenção `0 = todos` para o filtro opcional de programa.                                    |
+| 3   | Quando imprime uma linha de detalhe, o sistema deve mascarar o CPF do beneficiário no formato `***.NNN.NNN-NN`, ocultando os três primeiros dígitos.                                             | Event-driven   | 01-arqueologia/legado-sifap/natural-programs/RELPGT.NSN#L120-L124 | Confirmed     | Mascaramento de dado sensível (LGPD). Mesmo padrão de `CONSBENF.MASCARA-CPF`.                |
+| 4   | Quando o código de programa muda durante a leitura, o sistema deve emitir um subtotal (qtd, bruto, líquido) do programa anterior antes de continuar (control-break).                             | Event-driven   | 01-arqueologia/legado-sifap/natural-programs/RELPGT.NSN#L98-L106  | Confirmed     | Subtotal por programa adicionado em 10/08/2010. Control-break clássico.                      |
+
+Rascunhos EARS para regras confirmadas:
+
+- REQ-RELPGT-001 (Event-driven): Quando um relatório de pagamentos é solicitado, o SIFAP deve listar apenas pagamentos cuja competência esteja no intervalo informado.
+- REQ-RELPGT-002 (Event-driven): Quando o SIFAP exibe o CPF de um beneficiário em relatório, deve mascará-lo no formato `***.NNN.NNN-NN`.
+
+- Total de regras encontradas: **18** (análise de 10 de 15 programas)
 - Regras críticas: **5**
 - Regras altas: **8**
-- Regras médias/baixas: **2**
+- Regras médias/baixas: **5**
 
 ---
 

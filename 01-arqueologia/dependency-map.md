@@ -22,12 +22,12 @@
 
 ## Como descobrir dependências
 
-Análise completa dos 14 programas em escopo: BATCHCON, BATCHPGT, BATCHREL, CADBENF, CADDEPEND, CADPROG, CALCBENF, CALCCORR, CALCDSCT, CONSBENF, RELAUDIT, VALBENEF, VALDOCS, VALELEG.
+Análise completa dos 15 programas em escopo: BATCHCON, BATCHPGT, BATCHREL, CADBENF, CADDEPEND, CADPROG, CALCBENF, CALCCORR, CALCDSCT, CONSBENF, RELAUDIT, RELPGT, VALBENEF, VALDOCS, VALELEG.
 
 - **CALLNAT:** 0 ocorrências (nenhuma chamada inter-programa).
 - **INCLUDE:** 0 ocorrências.
-- **PERFORM:** 19 sub-rotinas (vide tabela de dependências intra-programa).
-- **READ/FIND/STORE/UPDATE:** 43 acessos a dados (vide tabela programa-para-dados).
+- **PERFORM:** 21 sub-rotinas (vide tabela de dependências intra-programa).
+- **READ/FIND/STORE/UPDATE:** 45 acessos a dados (vide tabela programa-para-dados).
 
 ## Diagrama de Dependências entre Programas
 
@@ -47,6 +47,7 @@ flowchart LR
   CALCDSCT[CALCDSCT]:::program
   CONSBENF[CONSBENF]:::program
   RELAUDIT[RELAUDIT]:::program
+  RELPGT[RELPGT]:::program
   VALBENEF[VALBENEF]:::program
   VALDOCS[VALDOCS]:::program
   VALELEG[VALELEG]:::program
@@ -85,6 +86,9 @@ flowchart LR
 
   RELAUDIT -->|READ| AUDITORIA
 
+  RELPGT -->|READ| PAGAMENTO
+  RELPGT -->|FIND| BENEFICIARIO
+
   VALELEG -->|FIND| BENEFICIARIO
   VALELEG -->|FIND| PROGRAMA_SOCIAL
 ```
@@ -103,7 +107,7 @@ flowchart LR
  CALC["Cálculos<br/>CALCBENF, CALCCORR<br/>CALCDSCT"]
  VALID["Validações<br/>VALBENEF, VALDOCS<br/>VALELEG"]
  BATCH_PROG["Batch<br/>BATCHPGT, BATCHREL<br/>BATCHCON"]
- REPORT["Relatórios<br/>RELAUDIT"]
+ REPORT["Relatórios<br/>RELAUDIT, RELPGT"]
  end
 
  subgraph "Armazenamento (Adabas)"
@@ -141,6 +145,8 @@ flowchart LR
 | CALCDSCT | CALC-CONTRIB-SOCIAL    | CALCDSCT.NSN | 101   | Cálculo de contribuição social          |
 | CONSBENF | MASCARA-CPF            | CONSBENF.NSN | 101   | Mascaramento de CPF para exibição       |
 | RELAUDIT | IMPRIME-CAB-AUDIT      | RELAUDIT.NSN | 157   | Impressão de cabeçalho de auditoria     |
+| RELPGT   | IMPRIME-CABECALHO      | RELPGT.NSN   | 211   | Impressão de cabeçalho do relatório     |
+| RELPGT   | IMPRIME-SUBTOTAL       | RELPGT.NSN   | 226   | Subtotal por programa (control-break)   |
 | VALBENEF | VALIDA-CPF-COMPLETO    | VALBENEF.NSN | 120   | Validação completa de CPF               |
 | VALBENEF | VALIDA-DATA            | VALBENEF.NSN | 130   | Validação de data                       |
 | VALBENEF | VALIDA-NOME            | VALBENEF.NSN | 140   | Validação de nome                       |
@@ -151,50 +157,52 @@ flowchart LR
 
 ## Tabela de Acessos a Dados (Programa → DDM)
 
-| Programa  | DDM             | Operação | Arquivo       | Linha | Observação                           |
-| --------- | --------------- | -------- | ------------- | ----- | ------------------------------------ |
-| BATCHCON  | AUDITORIA       | READ     | BATCHCON.NSN  | 77    | Leitura sequencial de auditoria      |
-| BATCHCON  | WORK FILE 1     | READ     | BATCHCON.NSN  | 103   | Leitura de arquivo de trabalho       |
-| BATCHCON  | PAGAMENTO       | FIND     | BATCHCON.NSN  | 141   | Busca de registro de pagamento       |
-| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 187   | Atualização de status                |
-| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 195   | Atualização de divergência           |
-| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 203   | Atualização de conciliação           |
-| BATCHCON  | AUDITORIA       | STORE    | BATCHCON.NSN  | 263   | Gravação de auditoria divergência    |
-| BATCHCON  | AUDITORIA       | STORE    | BATCHCON.NSN  | 282   | Gravação de auditoria conciliação    |
-| BATCHPGT  | PAGAMENTO       | READ     | BATCHPGT.NSN  | 160   | Leitura sequencial de pagamentos     |
-| BATCHPGT  | BENEFICIARIO    | READ     | BATCHPGT.NSN  | 173   | Leitura sequencial de beneficiários  |
-| BATCHPGT  | PAGAMENTO       | FIND     | BATCHPGT.NSN  | 191   | Busca de pagamento por CPF           |
-| BATCHPGT  | PROGRAMA-SOCIAL | FIND     | BATCHPGT.NSN  | 204   | Busca de programa social             |
-| BATCHPGT  | PAGAMENTO       | STORE    | BATCHPGT.NSN  | 332   | Gravação de novo pagamento           |
-| BATCHREL  | PAGAMENTO       | READ     | BATCHREL.NSN  | 101   | Leitura sequencial para relatório    |
-| BATCHREL  | BENEFICIARIO    | FIND     | BATCHREL.NSN  | 108   | Busca de beneficiário para relatório |
-| CADBENEF  | BENEFICIARIO    | FIND     | CADBENEF.NSN  | 147   | Busca para validação de duplicidade  |
-| CADBENEF  | BENEFICIARIO    | STORE    | CADBENEF.NSN  | 219   | Gravação de novo beneficiário        |
-| CADBENEF  | BENEFICIARIO    | FIND     | CADBENEF.NSN  | 223   | Busca para alteração                 |
-| CADBENEF  | BENEFICIARIO    | UPDATE   | CADBENEF.NSN  | 235   | Atualização de beneficiário          |
-| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 45    | Busca de beneficiário titular        |
-| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 93    | Busca para alteração de dependente   |
-| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 107   | Busca para exclusão de dependente    |
-| CADDEPEND | BENEFICIARIO    | UPDATE   | CADDEPEND.NSN | 117   | Atualização de dependente            |
-| CADPROG   | PROGRAMA-SOCIAL | FIND     | CADPROG.NSN   | 72    | Busca para validação                 |
-| CADPROG   | PROGRAMA-SOCIAL | STORE    | CADPROG.NSN   | 97    | Gravação de novo programa            |
-| CADPROG   | PROGRAMA-SOCIAL | FIND     | CADPROG.NSN   | 103   | Busca para alteração                 |
-| CALCBENF  | BENEFICIARIO    | FIND     | CALCBENF.NSN  | 143   | Busca de dados do beneficiário       |
-| CALCBENF  | PROGRAMA-SOCIAL | FIND     | CALCBENF.NSN  | 160   | Busca de faixa de valor              |
-| CALCBENF  | PAGAMENTO       | STORE    | CALCBENF.NSN  | 296   | Gravação de cálculo                  |
-| CALCCORR  | PAGAMENTO       | READ     | CALCCORR.NSN  | 116   | Leitura de pagamento para correção   |
-| CALCCORR  | PAGAMENTO       | UPDATE   | CALCCORR.NSN  | 153   | Atualização com correção             |
-| CALCDSCT  | PAGAMENTO       | FIND     | CALCDSCT.NSN  | 80    | Busca de pagamento para desconto     |
-| CALCDSCT  | BENEFICIARIO    | FIND     | CALCDSCT.NSN  | 94    | Busca de tipo de desconto            |
-| CALCDSCT  | BENEFICIARIO    | FIND     | CALCDSCT.NSN  | 111   | Busca de limite de desconto          |
-| CALCDSCT  | PAGAMENTO       | FIND     | CALCDSCT.NSN  | 185   | Segunda busca de pagamento           |
-| CALCDSCT  | PAGAMENTO       | UPDATE   | CALCDSCT.NSN  | 187   | Atualização com desconto aplicado    |
-| CONSBENF  | BENEFICIARIO    | FIND     | CONSBENF.NSN  | 79    | Busca por CPF exato                  |
-| CONSBENF  | BENEFICIARIO    | FIND     | CONSBENF.NSN  | 83    | Busca por padrão de nome             |
-| CONSBENF  | PAGAMENTO       | READ     | CONSBENF.NSN  | 141   | Leitura de pagamentos vinculados     |
-| RELAUDIT  | AUDITORIA       | READ     | RELAUDIT.NSN  | 89    | Leitura sequencial de auditoria      |
-| VALELEG   | BENEFICIARIO    | FIND     | VALELEG.NSN   | 77    | Busca de dados de elegibilidade      |
-| VALELEG   | PROGRAMA-SOCIAL | FIND     | VALELEG.NSN   | 97    | Busca de regras de elegibilidade     |
+| Programa  | DDM             | Operação | Arquivo       | Linha | Observação                             |
+| --------- | --------------- | -------- | ------------- | ----- | -------------------------------------- |
+| BATCHCON  | AUDITORIA       | READ     | BATCHCON.NSN  | 77    | Leitura sequencial de auditoria        |
+| BATCHCON  | WORK FILE 1     | READ     | BATCHCON.NSN  | 103   | Leitura de arquivo de trabalho         |
+| BATCHCON  | PAGAMENTO       | FIND     | BATCHCON.NSN  | 141   | Busca de registro de pagamento         |
+| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 187   | Atualização de status                  |
+| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 195   | Atualização de divergência             |
+| BATCHCON  | PAGAMENTO       | UPDATE   | BATCHCON.NSN  | 203   | Atualização de conciliação             |
+| BATCHCON  | AUDITORIA       | STORE    | BATCHCON.NSN  | 263   | Gravação de auditoria divergência      |
+| BATCHCON  | AUDITORIA       | STORE    | BATCHCON.NSN  | 282   | Gravação de auditoria conciliação      |
+| BATCHPGT  | PAGAMENTO       | READ     | BATCHPGT.NSN  | 160   | Leitura sequencial de pagamentos       |
+| BATCHPGT  | BENEFICIARIO    | READ     | BATCHPGT.NSN  | 173   | Leitura sequencial de beneficiários    |
+| BATCHPGT  | PAGAMENTO       | FIND     | BATCHPGT.NSN  | 191   | Busca de pagamento por CPF             |
+| BATCHPGT  | PROGRAMA-SOCIAL | FIND     | BATCHPGT.NSN  | 204   | Busca de programa social               |
+| BATCHPGT  | PAGAMENTO       | STORE    | BATCHPGT.NSN  | 332   | Gravação de novo pagamento             |
+| BATCHREL  | PAGAMENTO       | READ     | BATCHREL.NSN  | 101   | Leitura sequencial para relatório      |
+| BATCHREL  | BENEFICIARIO    | FIND     | BATCHREL.NSN  | 108   | Busca de beneficiário para relatório   |
+| CADBENEF  | BENEFICIARIO    | FIND     | CADBENEF.NSN  | 147   | Busca para validação de duplicidade    |
+| CADBENEF  | BENEFICIARIO    | STORE    | CADBENEF.NSN  | 219   | Gravação de novo beneficiário          |
+| CADBENEF  | BENEFICIARIO    | FIND     | CADBENEF.NSN  | 223   | Busca para alteração                   |
+| CADBENEF  | BENEFICIARIO    | UPDATE   | CADBENEF.NSN  | 235   | Atualização de beneficiário            |
+| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 45    | Busca de beneficiário titular          |
+| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 93    | Busca para alteração de dependente     |
+| CADDEPEND | BENEFICIARIO    | FIND     | CADDEPEND.NSN | 107   | Busca para exclusão de dependente      |
+| CADDEPEND | BENEFICIARIO    | UPDATE   | CADDEPEND.NSN | 117   | Atualização de dependente              |
+| CADPROG   | PROGRAMA-SOCIAL | FIND     | CADPROG.NSN   | 72    | Busca para validação                   |
+| CADPROG   | PROGRAMA-SOCIAL | STORE    | CADPROG.NSN   | 97    | Gravação de novo programa              |
+| CADPROG   | PROGRAMA-SOCIAL | FIND     | CADPROG.NSN   | 103   | Busca para alteração                   |
+| CALCBENF  | BENEFICIARIO    | FIND     | CALCBENF.NSN  | 143   | Busca de dados do beneficiário         |
+| CALCBENF  | PROGRAMA-SOCIAL | FIND     | CALCBENF.NSN  | 160   | Busca de faixa de valor                |
+| CALCBENF  | PAGAMENTO       | STORE    | CALCBENF.NSN  | 296   | Gravação de cálculo                    |
+| CALCCORR  | PAGAMENTO       | READ     | CALCCORR.NSN  | 116   | Leitura de pagamento para correção     |
+| CALCCORR  | PAGAMENTO       | UPDATE   | CALCCORR.NSN  | 153   | Atualização com correção               |
+| CALCDSCT  | PAGAMENTO       | FIND     | CALCDSCT.NSN  | 80    | Busca de pagamento para desconto       |
+| CALCDSCT  | BENEFICIARIO    | FIND     | CALCDSCT.NSN  | 94    | Busca de tipo de desconto              |
+| CALCDSCT  | BENEFICIARIO    | FIND     | CALCDSCT.NSN  | 111   | Busca de limite de desconto            |
+| CALCDSCT  | PAGAMENTO       | FIND     | CALCDSCT.NSN  | 185   | Segunda busca de pagamento             |
+| CALCDSCT  | PAGAMENTO       | UPDATE   | CALCDSCT.NSN  | 187   | Atualização com desconto aplicado      |
+| CONSBENF  | BENEFICIARIO    | FIND     | CONSBENF.NSN  | 79    | Busca por CPF exato                    |
+| CONSBENF  | BENEFICIARIO    | FIND     | CONSBENF.NSN  | 83    | Busca por padrão de nome               |
+| CONSBENF  | PAGAMENTO       | READ     | CONSBENF.NSN  | 141   | Leitura de pagamentos vinculados       |
+| RELAUDIT  | AUDITORIA       | READ     | RELAUDIT.NSN  | 89    | Leitura sequencial de auditoria        |
+| RELPGT    | PAGAMENTO       | READ     | RELPGT.NSN    | 88    | Leitura por competência para relatório |
+| RELPGT    | BENEFICIARIO    | FIND     | RELPGT.NSN    | 116   | Busca de nome/UF do beneficiário       |
+| VALELEG   | BENEFICIARIO    | FIND     | VALELEG.NSN   | 77    | Busca de dados de elegibilidade        |
+| VALELEG   | PROGRAMA-SOCIAL | FIND     | VALELEG.NSN   | 97    | Busca de regras de elegibilidade       |
 |           |                 |          |               |       |
 |           |                 |          |               |       |
 |           |                 |          |               |       |
@@ -206,26 +214,26 @@ Nenhuma encontrada. Todos os programas do escopo são acíclicos.
 
 ## Programas Órfãos
 
-Todos os 14 programas no escopo **são órfãos no grafo inter-programa** (nenhum CALLNAT/INCLUDE). Todos funcionam como **pontos de entrada** (online, batch ou utilities).
+Todos os 15 programas no escopo **são órfãos no grafo inter-programa** (nenhum CALLNAT/INCLUDE). Todos funcionam como **pontos de entrada** (online, batch ou utilities).
 
 Classificação por tipo:
 - **Batch:** BATCHCON, BATCHPGT, BATCHREL
 - **Online/CRUD:** CADBENEF, CADDEPEND, CADPROG, CONSBENF
 - **Cálculo:** CALCBENF, CALCCORR, CALCDSCT
 - **Validação:** VALBENEF, VALDOCS, VALELEG
-- **Relatório:** RELAUDIT
+- **Relatório:** RELAUDIT, RELPGT
 
 ## Métricas Consolidadas
 
 | Métrica                                         | Valor                                                                |
 | ----------------------------------------------- | -------------------------------------------------------------------- |
-| Programas analisados                            | 14                                                                   |
+| Programas analisados                            | 15                                                                   |
 | Arestas inter-programa (CALLNAT/INCLUDE)        | 0                                                                    |
-| Dependências intra-programa (PERFORM)           | 19                                                                   |
-| Acessos programa → DDM (READ/FIND/STORE/UPDATE) | 43                                                                   |
+| Dependências intra-programa (PERFORM)           | 21                                                                   |
+| Acessos programa → DDM (READ/FIND/STORE/UPDATE) | 45                                                                   |
 | DDMs/arquivos únicos acessados                  | 5 (BENEFICIARIO, PAGAMENTO, PROGRAMA-SOCIAL, AUDITORIA, WORK FILE 1) |
 | Programa mais conectado (data access)           | BATCHCON (8 acessos)                                                 |
-| DDM mais acessado                               | PAGAMENTO (14 acessos)                                               |
+| DDM mais acessado                               | PAGAMENTO (16 acessos)                                               |
 | Dependências circulares                         | 0                                                                    |
 | Referências quebradas                           | 0                                                                    |
 

@@ -55,6 +55,8 @@ Para cada programa do seu par, preencha estes 5 campos:
 
 `Programa Fonte` vazio = linha inválida.
 
+> **Status da arqueologia:** ✅ **15 de 15 programas cobertos.** Inputs/outputs mapeados no `dependency-map.md`; 0 cadeias CALLNAT (todos os programas são stand-alone) e 0 INCLUDE. `RELPGT.NSN` incluído (READ PAGAMENTO, FIND BENEFICIARIO; 4 regras extraídas).
+
 ---
 
 ## 3. Os 4 DDMs — Mapeamento de Campos
@@ -75,6 +77,8 @@ Para cada DDM:
 - [ ] Propôs mapeamento PostgreSQL (tipo da coluna, nulabilidade, tabela de relação para MU/PE)
 - [ ] Identificou pelo menos 1 anti-padrão (desnormalização, constantes mágicas, …)
 
+> **Status da arqueologia:** ✅ **4 de 4 DDMs mapeados** (FNR 150 BENEFICIARIO, 151 PROGRAMA-SOCIAL, 152 PAGAMENTO, 153 AUDITORIA). Campos `MU`/`PE` marcados (ex.: `BENEFICIARIO.DEPENDENTES` PE, `BENEFICIARIO.DESCONTOS` PE). Anti-padrões registrados nos mistérios (ex.: MYS-022 DDM paramétrico ignorado).
+
 ---
 
 ## 4. Caça aos Mistérios — Cota Mínima
@@ -87,19 +91,33 @@ Existem **10 regras de negócio escondidas**, **3 easter eggs** e **4 inconsist�
 - Onde foi encontrado (arquivo + faixa de linhas)
 - Por que importa (impacto se não preservado)
 
+> **Status da arqueologia:** ✅ **Cota superada — 29 mistérios** (MYS-001..MYS-029). A caça pontuada fechou **32/32** em `mysteries-checklist.md`: 10 regras escondidas, 3 easter eggs (EGG-001 Plano Verão, EGG-002 VALDOCS 8 prefixos, EGG-003 Banco Real) e 4 inconsistências (INC-001..INC-004).
+
 ---
 
 ## 5. Verificação Antes de Abrir o Estágio 2
 
 Por volta de 13h50 um facilitador vai checar o trabalho do seu par contra esta matriz. Não dá para passar para o Estágio 2 com linha vermelha.
 
-| Artefato                      | Caminho                                    | Critério do portão                                             |
-| ----------------------------- | ------------------------------------------ | -------------------------------------------------------------- |
-| Glossário                     | `01-arqueologia/glossary.md`               | ≥ 30 termos, cada um com `legacy source` se veio do código     |
-| Catálogo de regras de negócio | `01-arqueologia/business-rules-catalog.md` | ≥ 15 regras, **100% com `Programa Fonte` não-vazio**           |
-| Mapa de dependências          | `01-arqueologia/dependency-map.md`         | Grafo Mermaid cobrindo todos os 15 programas .NSN (sem órfãos) |
-| Mistérios encontrados         | `01-arqueologia/mysteries-found.md`        | ≥ 5 mistérios com evidência arquivo+linha                      |
-| Relatório de descoberta       | `01-arqueologia/discovery-report.md`       | Todas as seções preenchidas (sem placeholders)                 |
+| Artefato                      | Caminho                                    | Critério do portão                                             | Status atual                                                                                              |
+| ----------------------------- | ------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Glossário                     | `01-arqueologia/glossary.md`               | ≥ 30 termos, cada um com `legacy source` se veio do código     | ✅ **PASSA** — 105 termos catalogados, cada um marcado ✅ CONFIRMADO ou 🔶 HIPÓTESE                          |
+| Catálogo de regras de negócio | `01-arqueologia/business-rules-catalog.md` | ≥ 15 regras, **100% com `Programa Fonte` não-vazio**           | ✅ **PASSA** — 18 regras com fonte (inclui RELPGT); tabela duplicada vazia removida, tabela canônica única |
+| Mapa de dependências          | `01-arqueologia/dependency-map.md`         | Grafo Mermaid cobrindo todos os 15 programas .NSN (sem órfãos) | ✅ **PASSA** — grafo cobre os 15 programas; `RELPGT.NSN` adicionado (READ PAGAMENTO, FIND BENEFICIARIO)    |
+| Mistérios encontrados         | `01-arqueologia/mysteries-found.md`        | ≥ 5 mistérios com evidência arquivo+linha                      | ✅ **PASSA** — 29 mistérios (MYS-001..MYS-029), 7 bloqueiam o Estágio 2; checklist 32/32                   |
+| Relatório de descoberta       | `01-arqueologia/discovery-report.md`       | Todas as seções preenchidas (sem placeholders)                 | ✅ **PASSA** — 8 seções preenchidas (resumo, o que sabemos, riscos, 5 bounded contexts, fontes)            |
+
+### Pendências identificadas (antes de abrir o Estágio 2)
+
+| #   | Pendência                                                                                                                                                                       | Artefato afetado                                 | Severidade  | Ação sugerida                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------- | ----------------------------------------------------------------------- |
+| P-1 | ~~`RELPGT.NSN` ausente do mapa de dependências e do catálogo~~ ✅ **RESOLVIDA** — nó/arestas no Mermaid + 4 regras extraídas (período, filtro programa, máscara CPF, subtotal)   | `dependency-map.md`, `business-rules-catalog.md` | ✅ Concluída | —                                                                       |
+| P-2 | ~~Texto dizia "14 programas em escopo"~~ ✅ **RESOLVIDA** — contagem corrigida para **15 programas**, métricas atualizadas (21 PERFORM, 45 acessos)                              | `business-rules-catalog.md`, `dependency-map.md` | ✅ Concluída | —                                                                       |
+| P-3 | ~~Primeira tabela "Regras Encontradas" do catálogo com linhas em branco (duplicata)~~ ✅ **RESOLVIDA** — tabela vazia removida; mantida a tabela canônica única + nota de status | `business-rules-catalog.md`                      | ✅ Concluída | —                                                                       |
+| P-4 | 7 mistérios marcados como `blocks-stage-2` (ex.: MYS-016 FATOR-K, MYS-010 fórmula duplicada, MYS-002 arredondamento)                                                            | `mysteries-found.md`                             | 🟠 Média     | Levar à Passagem #2 / facilitador antes de escrever as EARS dependentes |
+| P-5 | ~~Inventário (`inventory.md`) não confirmado~~ ✅ **RESOLVIDA** — `inventory.md` existe e confirma 15 .NSN + 4 .ddm + 8 .md                                                      | `inventory.md`                                   | ✅ Concluída | —                                                                       |
+
+> **Veredito do portão:** ✅ **Os 5 artefatos passam sem ressalvas.** Pendências P-1, P-2, P-3 e P-5 resolvidas. Resta apenas **P-4** (7 mistérios `blocks-stage-2`), que é item de acompanhamento para a Passagem #2 — não bloqueia o fechamento do Estágio 1, mas as EARS que dependem desses pontos só devem ser escritas após confirmação do facilitador.
 
 ---
 
