@@ -1,0 +1,320 @@
+openapi: 3.0.3
+info:
+  title: SIFAP 2.0 API
+  version: 0.1.0
+  description: >
+    Esqueleto OpenAPI do SIFAP 2.0 (Modular Monolith). Define assinaturas de endpoints
+    por bounded context; schemas detalhados são completados no Estágio 3.
+    Rastreabilidade: ver 02-spec-moderna/SPECIFICATION.md (REQ-IDs) e modular-monolith-design.md.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Beneficiary Registry
+    description: Cadastro de beneficiários e dependentes
+  - name: Social Program Eligibility
+    description: Programas sociais e elegibilidade
+  - name: Benefit & Payment Calculation
+    description: Cálculo e geração de pagamentos
+  - name: Bank Reconciliation
+    description: Conciliação bancária CNAB 240
+  - name: Reporting & Audit
+    description: Relatórios e trilha de auditoria
+
+paths:
+  /beneficiaries:
+    post:
+      tags: [Beneficiary Registry]
+      summary: Cadastra beneficiário (valida CPF MOD 11; auto-suspensão >75 anos)
+      description: "REQ-001, REQ-005"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BeneficiaryCreateRequest' }
+      responses:
+        '201':
+          description: Beneficiário criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BeneficiaryView' }
+        '409': { description: CPF duplicado }
+        '422': { description: CPF inválido (MOD 11) }
+
+  /beneficiaries/{id}:
+    get:
+      tags: [Beneficiary Registry]
+      summary: Consulta beneficiário por id
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Beneficiário encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BeneficiaryView' }
+        '404': { description: Não encontrado }
+
+  /beneficiaries/{id}/dependents:
+    post:
+      tags: [Beneficiary Registry]
+      summary: Inclui dependente (status do titular, unicidade de CPF, limite de 5)
+      description: "REQ-002, REQ-003, REQ-004"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DependentCreateRequest' }
+      responses:
+        '201': { description: Dependente incluído }
+        '409': { description: CPF de dependente duplicado }
+        '422': { description: Titular inativo ou limite de 5 atingido }
+
+  /programs:
+    post:
+      tags: [Social Program Eligibility]
+      summary: Cadastra programa social (unicidade de código)
+      description: "REQ-006"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SocialProgramCreateRequest' }
+      responses:
+        '201':
+          description: Programa criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SocialProgramView' }
+        '409': { description: Código de programa duplicado }
+
+  /programs/{id}:
+    get:
+      tags: [Social Program Eligibility]
+      summary: Consulta programa (valor base puro + fatores · ADR-001)
+      description: "REQ-006"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Programa encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SocialProgramView' }
+        '404': { description: Não encontrado }
+
+  /programs/{id}/eligibility:
+    get:
+      tags: [Social Program Eligibility]
+      summary: Avalia elegibilidade de um beneficiário a um programa
+      description: "REQ-005 (BR-005)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: beneficiaryId, in: query, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Resultado da avaliação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EligibilityResult' }
+
+  /payments/cycles:
+    post:
+      tags: [Benefit & Payment Calculation]
+      summary: Gera ciclo de pagamento mensal (corte de elegibilidade na data de corte)
+      description: "REQ-015"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentCycleRequest' }
+      responses:
+        '202': { description: Ciclo aceito para processamento (batch) }
+
+  /payments:calculate:
+    post:
+      tags: [Benefit & Payment Calculation]
+      summary: Calcula benefício online (mesma rotina canônica do batch · ADR-002)
+      description: "REQ-010, REQ-011, REQ-012, REQ-013, REQ-014"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BenefitCalculationRequest' }
+      responses:
+        '200':
+          description: Resultado do cálculo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BenefitResult' }
+
+  /payments/{id}:
+    get:
+      tags: [Benefit & Payment Calculation]
+      summary: Consulta pagamento por id
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Pagamento encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentView' }
+        '404': { description: Não encontrado }
+
+  /payments/{id}/reconciliation:
+    patch:
+      tags: [Benefit & Payment Calculation]
+      summary: Marca pagamento como conciliado (escritor único de PAGAMENTO)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReconciliationMarkRequest' }
+      responses:
+        '204': { description: Atualizado }
+
+  /reconciliations:
+    post:
+      tags: [Bank Reconciliation]
+      summary: Submete arquivo CNAB 240 e concilia com tolerância (BR-013)
+      description: "OQ-BC: regra a confirmar (extração de BATCHCON)"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Relatório de conciliação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationReport' }
+
+  /reports/payments:
+    get:
+      tags: [Reporting & Audit]
+      summary: Relatório totalizador de pagamentos (arredondamento HALF_UP · ADR-003)
+      description: "REQ-016"
+      parameters:
+        - { name: competence, in: query, required: true, schema: { type: integer, example: 202612 } }
+      responses:
+        '200':
+          description: Relatório gerado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentReport' }
+
+  /audit:
+    get:
+      tags: [Reporting & Audit]
+      summary: Relatório de auditoria (não esconde exclusões · MYS-019)
+      parameters:
+        - { name: entityType, in: query, required: false, schema: { type: string } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Trilha de auditoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditReport' }
+
+components:
+  schemas:
+    # --- Schemas como esqueleto; detalhar no Estágio 3 ---
+    BeneficiaryCreateRequest:
+      type: object
+      required: [cpf, name, birthDate, regionCode]
+      properties:
+        cpf: { type: string, example: "12345678909" }
+        name: { type: string }
+        birthDate: { type: string, format: date }
+        regionCode: { type: integer }
+    BeneficiaryView:
+      type: object
+      properties:
+        beneficiaryId: { type: integer, format: int64 }
+        status: { type: string, enum: [A, S, C, D, I] }
+        age: { type: integer }
+        regionCode: { type: integer }
+        dependentCount: { type: integer }
+    DependentCreateRequest:
+      type: object
+      required: [cpf, name]
+      properties:
+        cpf: { type: string }
+        name: { type: string }
+    SocialProgramCreateRequest:
+      type: object
+      required: [programCode, type, baseValuePure]
+      properties:
+        programCode: { type: integer }
+        type: { type: string, enum: [A, P, T] }
+        baseValuePure: { type: number, format: double }
+    SocialProgramView:
+      type: object
+      properties:
+        programId: { type: integer }
+        type: { type: string, enum: [A, P, T] }
+        baseValuePure: { type: number, format: double }
+        reAdjustFactor: { type: number, format: double }
+    EligibilityResult:
+      type: object
+      properties:
+        eligible: { type: boolean }
+        reasons: { type: array, items: { type: string } }
+    PaymentCycleRequest:
+      type: object
+      required: [competence]
+      properties:
+        competence: { type: integer, example: 202612 }
+    BenefitCalculationRequest:
+      type: object
+      required: [beneficiaryId, programId, competence]
+      properties:
+        beneficiaryId: { type: integer, format: int64 }
+        programId: { type: integer }
+        competence: { type: integer, example: 202612 }
+    BenefitResult:
+      type: object
+      properties:
+        grossAmount: { type: number, format: double }
+        netAmount: { type: number, format: double }
+        discountTotal: { type: number, format: double }
+    PaymentView:
+      type: object
+      properties:
+        paymentId: { type: integer, format: int64 }
+        beneficiaryId: { type: integer, format: int64 }
+        competence: { type: integer }
+        grossAmount: { type: number, format: double }
+        netAmount: { type: number, format: double }
+        status: { type: string }
+    ReconciliationMarkRequest:
+      type: object
+      required: [reconciliationRef]
+      properties:
+        reconciliationRef: { type: string }
+    ReconciliationReport:
+      type: object
+      properties:
+        matched: { type: integer }
+        diverged: { type: integer }
+        totalDelta: { type: number, format: double }
+    PaymentReport:
+      type: object
+      properties:
+        competence: { type: integer }
+        totalGross: { type: number, format: double }
+        totalNet: { type: number, format: double }
+        byRegion: { type: array, items: { type: object } }
+    AuditReport:
+      type: object
+      properties:
+        entries: { type: array, items: { type: object } }
