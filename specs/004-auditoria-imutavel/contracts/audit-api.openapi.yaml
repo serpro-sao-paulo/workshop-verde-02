@@ -1,0 +1,199 @@
+openapi: 3.0.3
+info:
+  title: SIFAP 2.0 — API de Trilha de Auditoria
+  description: >
+    Contrato REST para consulta da trilha de auditoria imutável do SIFAP.
+    O registro de eventos é interno (chamado pelos demais módulos do Monolito
+    Modular) e não é exposto como endpoint público de escrita.
+    Fonte legada: 01-arqueologia/legado-sifap/adabas-ddms/AUDITORIA.ddm
+  version: v1
+servers:
+  - url: /api/v1
+    description: Base versionada (convenção da Constitution)
+
+tags:
+  - name: audit-events
+    description: Consulta da trilha de auditoria (FR-012)
+
+paths:
+  /audit-events:
+    get:
+      tags: [audit-events]
+      summary: Consultar trilha por entidade e período
+      description: >
+        Retorna eventos de auditoria filtrados por entidade e intervalo de datas,
+        em ordem cronológica. Eventos de exclusão (EX) NUNCA são omitidos (FR-012).
+        Requer JWT com ROLE_AUDITOR ou ROLE_ADMIN (ADR-005).
+      operationId: queryAuditEvents
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: entityType
+          in: query
+          required: false
+          schema: { type: string, maxLength: 4, example: BENF }
+          description: Tipo de entidade (BENF/PGTO/PROG/ADMN/SIST)
+        - name: entityId
+          in: query
+          required: false
+          schema: { type: string, maxLength: 15 }
+          description: Identificador da entidade afetada
+        - name: dateFrom
+          in: query
+          required: true
+          schema: { type: string, format: date }
+          description: Data inicial (inclusiva), AAAA-MM-DD
+        - name: dateTo
+          in: query
+          required: true
+          schema: { type: string, format: date }
+          description: Data final (inclusiva), AAAA-MM-DD
+        - name: correlationId
+          in: query
+          required: false
+          schema: { type: string, maxLength: 36 }
+          description: UUID de operação composta (FR-009)
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Página de eventos correspondentes ao filtro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventPage'
+        '400':
+          description: Parâmetros inválidos (ex. intervalo de datas ausente/invertido)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProblemDetail' }
+        '401':
+          description: Não autenticado
+        '403':
+          description: Sem permissão (perfil sem ROLE_AUDITOR/ROLE_ADMIN)
+
+  /audit-events/{id}:
+    get:
+      tags: [audit-events]
+      summary: Obter um evento de auditoria por identificador
+      operationId: getAuditEventById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Evento encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEvent' }
+        '401':
+          description: Não autenticado
+        '403':
+          description: Sem permissão
+        '404':
+          description: Evento não encontrado
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    AuditEvent:
+      type: object
+      description: Evento imutável da trilha de auditoria (AUDITORIA.ddm)
+      required: [id, eventTimestamp, actionCode, moduleCode, userLogin]
+      properties:
+        id: { type: integer, format: int64, description: Sequencial único (FR-001) }
+        eventDate: { type: string, format: date }
+        eventTime: { type: string, example: "14:30:22" }
+        eventTimestamp: { type: string, format: date-time, description: FR-002 }
+        actionCode:
+          type: string
+          enum: [IN, AL, EX, LG, LO, BT, ER, AU, RE]
+          description: FR-003 (CO nunca presente — FR-004)
+        moduleCode: { type: string, maxLength: 8 }
+        actionDescription: { type: string, maxLength: 80, nullable: true }
+        entityType: { type: string, maxLength: 4, nullable: true }
+        entityId: { type: string, maxLength: 15, nullable: true }
+        affectedCpf:
+          type: string
+          nullable: true
+          description: Dado sensível — retornado mascarado (FR-005, Princípio IV)
+          example: "***.***.789-**"
+        beforeValues:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/FieldChange' }
+          description: Estado anterior (FR-006)
+        afterValues:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/FieldChange' }
+          description: Estado posterior (FR-006)
+        userLogin: { type: string, maxLength: 8 }
+        userName: { type: string, maxLength: 40, nullable: true }
+        profileCode: { type: string, maxLength: 3, nullable: true }
+        orgUnitCode: { type: string, maxLength: 10, nullable: true }
+        originIp: { type: string, maxLength: 15, nullable: true }
+        sessionId: { type: string, maxLength: 20, nullable: true }
+        batch: { $ref: '#/components/schemas/BatchContext' }
+        correlation: { $ref: '#/components/schemas/CorrelationContext' }
+
+    FieldChange:
+      type: object
+      required: [field, value]
+      properties:
+        field: { type: string, maxLength: 30 }
+        value: { type: string, maxLength: 80 }
+
+    BatchContext:
+      type: object
+      nullable: true
+      description: Presente quando actionCode = BT (FR-008)
+      properties:
+        cycle: { type: integer }
+        seq: { type: integer, format: int64 }
+        jobName: { type: string, maxLength: 16 }
+        status: { type: string, enum: [S, E, W] }
+        errorMessage: { type: string, maxLength: 120, nullable: true }
+
+    CorrelationContext:
+      type: object
+      nullable: true
+      description: Presente em operações compostas (FR-009)
+      properties:
+        correlationId: { type: string, maxLength: 36 }
+        seq: { type: integer }
+
+    AuditEventPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/AuditEvent' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+
+    ProblemDetail:
+      type: object
+      description: RFC 7807 — nunca expõe dados sensíveis ou detalhes internos
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
